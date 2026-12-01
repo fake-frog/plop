@@ -4,8 +4,8 @@
 #include <stdlib.h>
 #include <sys/types.h>
 #include "base.h"
-#include "lex.h"
 #include "errors.h"
+#include "lex.h"
 
 /* ----------------- [OPEN FILE] ----------------- */
 
@@ -13,7 +13,7 @@ static const char *get_file_name(const char *path) {
   const char *cp = path;
   u32 offset = 0;
   u32 count = 0;
-  
+
   while (*cp) {
     if (*cp == '/') offset = count;
     count++;
@@ -33,7 +33,7 @@ FileBuffer read_file(const char *path) {
 
   char *buf = malloc(len + 1);
   if (!buf) { fclose(f); return (FileBuffer){NULL, 0, path}; }
-  
+
   size_t n = fread(buf, 1, len, f);
   buf[n] = '\0';
   fclose(f);
@@ -99,32 +99,33 @@ static void append_token_before(Token *tokens, size_t *count, u32 *offset, u32 *
   (*len)++;                                       // set back to 1 (not sure if len = 1 is more clear)
 }
 
-static void append_string_token(Token *tokens, size_t *count, u32 *offset, u32 *len, char **cp) {
+static ErrorType append_string_token(Token *tokens, size_t *count, u32 *offset, u32 *len, char **cp) {
   while (*(++(*cp))) {
     (*len)++;
     if (**cp == '"') {
       append_token(tokens, count, offset, len, LIT, STR);
-      return;
+      return NONE;
     };
   }
+  return SYNTAX;
 }
 
-static void append_num_token(Token *tokens, size_t *count, u32 *offset, u32 *len, char **cp) {
+static ErrorType append_num_token(Token *tokens, size_t *count, u32 *offset, u32 *len, char **cp) {
   while (*(++(*cp))) {
     (*len)++;
     if (isspace(**cp) || is_operator(**cp) || is_seporator(**cp)) {
       append_token_before(tokens, count, offset, len, LIT, NUM);
-      return;
+      return NONE;
     }
 
     if (!(isdigit(**cp) || (**cp == '.'))) {
-      printf("[ERROR] not a number"); // TODO
-      return;
+       return SYNTAX;
     }
   }
-  // if its the last token 
+  // if its the last token
   append_token(tokens, count, offset, len, LIT, NUM);
-} 
+  return NONE;
+}
 
 #define GOTO_NEXT_CHAR(cp) (cp)++; continue;
 
@@ -137,52 +138,62 @@ FileTokens get_tokens(FileBuffer fb) {
   u32 token_len = 0;
   u32 token_offset = 0;
   size_t count = 0;
-  
+
   while (*cp) {
     token_len++;
 
     /* --------- BEGIN CASE LITERAL --------- */
 
     if (*cp == '"') {
-      append_string_token(tokens, &count, &token_offset, &token_len, &cp);
+      ErrorType err_type = append_string_token(tokens, &count, &token_offset, &token_len, &cp);
+      if (err_type != NONE) {
+          FileLoc err_loc = locate_error(token_offset, fb);
+          Error err = {.loc = err_loc, .type = err_type};
+          append_error(err);
+      }
       GOTO_NEXT_CHAR(cp);
     }
 
     if (isdigit(*cp)) {
-      append_num_token(tokens, &count, &token_offset, &token_len, &cp);
+      ErrorType err_type = append_num_token(tokens, &count, &token_offset, &token_len, &cp);
       // appended before so dont goto next char
+      if (err_type != NONE) {
+          FileLoc err_loc = locate_error(token_offset, fb);
+          Error err = {.loc = err_loc, .type = err_type};
+          append_error(err);
+      }
     }
 
     /* --------- END CASE LITERAL --------- */
-    
+
     if (is_operator(*cp)) {
-      
+
       /* --------- BEGIN CASE OPERATOR --------- */
-      
+
       if (token_len > 1) {
         append_token_before(tokens, &count, &token_offset, &token_len, NYD, UNKNOWN);
       }
-      
+
       append_token(tokens, &count, &token_offset, &token_len, OPT, UNKNOWN);
       GOTO_NEXT_CHAR(cp);
 
       /* --------- END CASE OPERATOR --------- */
-      
+
     }
 
     if (is_seporator(*cp)) {
 
       /* --------- BEGIN CASE SEPORATOR --------- */
-      
+
       if (token_len > 1) {
         append_token_before(tokens, &count, &token_offset, &token_len, NYD, UNKNOWN);
       }
-      
+
       append_token(tokens, &count, &token_offset, &token_len, SEP, NIL);
       GOTO_NEXT_CHAR(cp);
 
       /* --------- END CASE SEPORATOR --------- */
-      
+
     }
 
     if (isspace(*cp)) {
@@ -190,30 +201,30 @@ FileTokens get_tokens(FileBuffer fb) {
       /* --------- BEGIN CASE SPACE --------- */
 
       if (token_len == 1) {
-	
+
         if(*cp == '\n') {
           append_token(tokens, &count, &token_offset, &token_len, NLN, NIL);
 	  GOTO_NEXT_CHAR(cp);
         }
-	
+
 	// skip
         token_offset++;
 	token_len = 0;
         GOTO_NEXT_CHAR(cp);
       }
-      
+
       token_len--; // dont include the whitespace
 
       if (is_keyword(fb.buf, token_offset, token_len)) {
         append_token(tokens, &count, &token_offset, &token_len, KEY, BUILTIN);
         continue; // dont go to next char, we will skip the whitespace next time around
       }
-      
+
       append_token(tokens, &count, &token_offset, &token_len, NYD, UNKNOWN);
       continue;
 
       /* --------- END CASE SPACE --------- */
-      
+
     }
 
     GOTO_NEXT_CHAR(cp);
@@ -265,7 +276,7 @@ void parse_tokens(FileTokens *file_tokens) {
         continue;
         //exit(1);
       }
-      
+
       file_tokens->tokens[i].kind = LIT;
       file_tokens->tokens[i].value.tag = NUM;
       file_tokens->tokens[i].value.val.num_v = num;
@@ -291,7 +302,7 @@ void parse_tokens(FileTokens *file_tokens) {
 	continue;
         //exit(1);
       }
-      
+
       file_tokens->tokens[i].kind = LIT;
       file_tokens->tokens[i].value.tag = STR;
       file_tokens->tokens[i].value.val.str_v = NULL; // TODO: not sure the best way to handle this?

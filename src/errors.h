@@ -6,10 +6,11 @@
 typedef struct {
   u32 line_num;
   u32 char_num;
-  char *file_name;
+  const char *file_name;
 } FileLoc;
 
 typedef enum {
+  NONE,
   SYNTAX,
   TO_MANY,
 } ErrorType;
@@ -17,6 +18,7 @@ typedef enum {
 typedef struct {
   FileLoc loc;
   ErrorType type;
+  // TODO: add message string
 } Error;
 
 typedef struct {
