@@ -6,7 +6,27 @@
 typedef struct {
   u32 line_num;
   u32 char_num;
+  char *file_name;
 } FileLoc;
+
+typedef enum {
+  SYNTAX,
+  TO_MANY,
+} ErrorType;
+
+typedef struct {
+  FileLoc loc;
+  ErrorType type;
+} Error;
+
+typedef struct {
+  Error errors[255];
+  u8 loc;
+} ErrorList;
+
+extern ErrorList ERROR_LIST;
+
+void append_error(Error err);
 
 FileLoc locate_error(u32 offset, FileBuffer fb);
 void print_located_error(char *msg, FileLoc eloc, const char *file_name,

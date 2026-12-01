@@ -1,7 +1,7 @@
 #include <stddef.h>
 #include <stdio.h>
 #include "lex.h"
-
+#include "display.h"
 
 int main(int argc, char *argv[]) {
   printf("\n---------- BEGIN PROGRAM ----------\n\n");
@@ -23,7 +23,6 @@ int main(int argc, char *argv[]) {
   
   FileTokens ft = get_tokens(file_buffer);
   //parse_tokens(&ft);
-
 
   printf("Token Length: %d\n", (int)ft.token_count);
   

@@ -44,28 +44,8 @@ FileBuffer read_file(const char *path) {
 
 /* ----------------- [TOKEN CONSTANTS] ----------------- */
 
-static const char *KIND_LUT[] = {
-    [NYD] = "NYD", [SEP] = "SEP", [OPT] = "OPT", [LIT] = "LIT",
-    [SYM] = "SYM", [KEY] = "KEY", [END] = "END", [SPC] = "SPC",
-    [NLN] = "NLN"};
-
-static const size_t kind_lut_len = sizeof(KIND_LUT) / sizeof(KIND_LUT[0]);
-
-static const char *TYPE_LUT[] = {
-    [NIL] = "NIL",
-    [ADD] = "ADD",
-    [MINUS] = "MINUS",
-    [DIV] = "DIV",
-    [NUM] = "NUM",
-    [STR] = "STR",
-    [CHR] = "CHR",
-    [PROC] = "PROC"
-};
-
-static const size_t type_lut_len = sizeof(TYPE_LUT) / sizeof(TYPE_LUT[0]);
-
 // KNOWN SYMBOLS
-static const char *KEYWORDS[] = {"def", "for", "while"};
+static const char *KEYWORDS[] = {"def?", "for", "while"};
 static const char OPERATORS[] = {'+', '-', '*', '/', '%', '^', '=', '&', '?', '!', '#', '<', '>'};
 static const char SEPORATOR[] = {'(', ')', '[', ']', ',', ';', ':', '{', '}'};
 
@@ -79,37 +59,6 @@ f32 add(f32 a, f32 b)    { return a + b; }
 f32 sub(f32 a, f32 b)    { return a - b; }
 f32 mult(f32 a, f32 b)   { return a * b; }
 f32 divide(f32 a, f32 b) { return a / b; }
-
-void print_token(Token t, char *buf) {
-  const char *kind_string = "UNKNOWN KIND";
-  const char *type_string = "UNKNOWN TYPE";
-  
-  if (t.kind > 0 || t.kind < kind_lut_len) kind_string = KIND_LUT[t.kind];
-  if (t.value.tag > 0 || t.value.tag < type_lut_len) type_string = TYPE_LUT[t.value.tag];
-
-  if (*(buf + t.offset) == '\n') {
-    printf("NEWLINE ");
-  } else if (*(buf + t.offset) == ' '){
-    printf("SPACE ");
-  } else {
-    printf("%.*s ", t.len, buf + t.offset);
-  }
-  
-  printf("- KIND: %s ", kind_string);
-  
-  switch (t.value.tag) {
-  case NUM:
-    printf("- TYPE: %s ", type_string);
-    printf("- VALUE: %f \n", t.value.val.num_v);
-    break;
-  case STR:
-    printf("- TYPE: %s ", type_string);
-    printf("- VALUE: %.*s \n", t.len, buf + t.offset);
-    break;
-  default:
-    printf("- TYPE: %s\n", type_string);
-  }
-}
 
 /* ----------------- [TOKEN PARSE] ----------------- */
 
@@ -158,8 +107,6 @@ static void append_string_token(Token *tokens, size_t *count, u32 *offset, u32 *
       return;
     };
   }
-
-  printf("[ERROR] unclosed string"); // TODO 
 }
 
 static void append_num_token(Token *tokens, size_t *count, u32 *offset, u32 *len, char **cp) {
@@ -182,6 +129,7 @@ static void append_num_token(Token *tokens, size_t *count, u32 *offset, u32 *len
 #define GOTO_NEXT_CHAR(cp) (cp)++; continue;
 
 FileTokens get_tokens(FileBuffer fb) {
+  // TODO dont forget about this heap mem
   Token *tokens = (Token *)malloc(sizeof(Token) * fb.len);
   if(!tokens) return (FileTokens){0};
 
@@ -202,6 +150,7 @@ FileTokens get_tokens(FileBuffer fb) {
 
     if (isdigit(*cp)) {
       append_num_token(tokens, &count, &token_offset, &token_len, &cp);
+      // appended before so dont goto next char
     }
 
     /* --------- END CASE LITERAL --------- */
@@ -224,6 +173,7 @@ FileTokens get_tokens(FileBuffer fb) {
     if (is_seporator(*cp)) {
 
       /* --------- BEGIN CASE SEPORATOR --------- */
+      
       if (token_len > 1) {
         append_token_before(tokens, &count, &token_offset, &token_len, NYD, UNKNOWN);
       }

@@ -1,4 +1,3 @@
-#include <ctype.h>
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
@@ -43,3 +42,10 @@ void print_located_error(char *msg, FileLoc eloc, const char *file_name, const c
           file_name, eloc.line_num, eloc.char_num, clean_len, clean_str, msg);
 }
 
+void append_error(Error err) {
+  if (ERROR_LIST.loc < 254) {
+    ERROR_LIST.errors[(ERROR_LIST.loc)++] = err;
+  } else {
+    ERROR_LIST.errors[ERROR_LIST.loc] = (Error){{0}, TO_MANY};
+  }
+}
